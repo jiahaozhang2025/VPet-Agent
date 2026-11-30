@@ -1,0 +1,34 @@
+"""Build the Windows plugin and assemble the installable release archive."""
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parent
+
+
+def main():
+    subprocess.run([
+        "dotnet", "build", "src/VPetCompanion.csproj", "-c", "Release",
+        "-p:DebugType=None", "-p:DebugSymbols=false",
+    ], cwd=ROOT, check=True)
+    output = ROOT / "dist"
+    output.mkdir(exist_ok=True)
+    mod = "1190_ChatWork"
+    files = {
+        f"{mod}/info.lps": ROOT / "mod" / mod / "info.lps",
+        f"{mod}/plugin/VPetCompanion.dll": ROOT / "src/bin/Release/net8.0-windows/VPetCompanion.dll",
+        **{name: ROOT / name for name in ("configure.py", "hook.py", "README.md")},
+    }
+    target = output / "vpet-agent-companion-windows.zip"
+    with TemporaryDirectory(dir=output) as tmp:
+        archive = Path(tmp) / target.name
+        with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+            for name, source in files.items():
+                bundle.write(source, name)
+        archive.replace(target)
+    print(target)
+
+
+if __name__ == "__main__":
+    main()

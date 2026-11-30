@@ -1,0 +1,23 @@
+<Window x:Class="VPetCompanion.ZoomWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VPet zoom" Width="330" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen" Background="#FBF8F3" Foreground="#42363A"
+        FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True">
+    <StackPanel Margin="20,18">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=ZoomSlider, Path=Value, StringFormat={}{0:P0}}"
+                       FontSize="17" FontWeight="SemiBold"/>
+            <Label Content="_Pet and dialogue zoom" Target="{Binding ElementName=ZoomSlider}" Padding="0"
+                   VerticalContentAlignment="Center"/>
+        </DockPanel>
+        <Slider x:Name="ZoomSlider" Minimum="0.5" Maximum="3" Value="1" TickFrequency="0.05"
+                IsSnapToTickEnabled="True" SmallChange="0.05" LargeChange="0.25"
+                IsMoveToPointEnabled="True" Margin="0,12" MinHeight="26" VerticalContentAlignment="Center"
+                AutomationProperties.Name="Pet and dialogue zoom"/>
+        <DockPanel>
+            <Button DockPanel.Dock="Right" IsDefault="True" IsCancel="True" Content="Done" Padding="14,5"/>
+            <Button HorizontalAlignment="Left" Content="Reset to 100%" Click="Reset_Click" Padding="9,5"/>
+        </DockPanel>
+    </StackPanel>
+</Window>
