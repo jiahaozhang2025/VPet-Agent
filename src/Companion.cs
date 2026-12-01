@@ -107,13 +107,13 @@ public sealed class Companion : MainPlugin
         inbox = Path.Combine(isClaude ? Path.Combine(root, "Claude") : root, "events");
     }
 
+    private void OpenApp()
+    {
+        if (!ChatWindow.Open(lastProfile, isClaude)) focusErrorUntil = DateTime.UtcNow.AddSeconds(3);
+    }
+
     private void OpenSessions()
     {
-        if (claude == null && codexRows.Count == 0)
-        {
-            if (!ChatWindow.Open(lastProfile)) focusErrorUntil = DateTime.UtcNow.AddSeconds(3);
-            return;
-        }
         if (sessionsWindow != null) { sessionsWindow.Activate(); return; }
         var picker = new SessionsWindow(isClaude ? "Claude Code" : "Codex") { Owner = Window.GetWindow(MW.Main) };
         sessionsWindow = picker;
@@ -133,7 +133,7 @@ public sealed class Companion : MainPlugin
         else palette = PaletteSettings.Load(PalettePath);
         if (MW.Set?.PetGraph is null or "" or "vup" or "默认虚拟桌宠")
             paint=new PetPaint(MW.Main,palette.Current);
-        view = new CompanionView(MW.Main, ChangeMode, OpenSessions, OpenPalette, OpenZoom);
+        view = new CompanionView(MW.Main, ChangeMode, OpenApp, OpenPalette, OpenZoom, OpenSessions);
         view.SetBubbleColors(palette.Current.Bubble);
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         timer.Tick += Tick;
@@ -170,7 +170,7 @@ public sealed class Companion : MainPlugin
         generation++;
         displayed = null;
         ownedGraph = null;
-        waiting.Reset();
+        waiting.Reset(MW.Main);
         doneUntil = DateTime.MinValue;
         if (work)
         {
@@ -240,7 +240,7 @@ public sealed class Companion : MainPlugin
             phase = turn.Pending && now - turn.Changed >= TimeSpan.FromSeconds(2.5) ? Phase.Output :
                 turn.Phase == Phase.Thinking && now < turn.ActionUntil ? turn.LastAction : turn.Phase;
         }
-        string description = focusErrorUntil > now ? "Click again to open ChatGPT" : phase.Look().Text;
+        string description = phase.Look().Text;
         var snapshot = claude?.Latest;
         int waitingCount = snapshot?.Sessions.Count(s => s.NeedsInput) ?? 0;
         if (snapshot != null)
@@ -260,15 +260,16 @@ public sealed class Companion : MainPlugin
         if (agentMode)
         {
             UpdateDeadlines();
+            if (focusErrorUntil > now) description = isClaude ? "Click again to open Claude" : "Click again to open ChatGPT";
             view?.Describe(phase, description);
             var (_, graph, loop) = phase.Look();
-            if (phase == Phase.Ready && sessionsWindow == null && view?.Interacting != true)
+            if (phase is (Phase.Ready or Phase.Awaiting) && sessionsWindow == null && view?.Interacting != true && view?.Carrying != true)
             {
                 graph = waiting.Update(MW.Main, now, MW.Set?.AllowMove ?? true);
                 loop = graph != "default";
             }
-            else waiting.Reset();
-            if (phase != displayed || graph != requestedGraph || ownedGraph != MW.Main.DisplayType)
+            else waiting.Reset(MW.Main);
+            if (graph != null && view?.Carrying != true && (phase != displayed || graph != requestedGraph || ownedGraph != MW.Main.DisplayType))
                 Animate(phase, graph, loop);
         }
 

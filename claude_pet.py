@@ -302,7 +302,7 @@ def main():
         finally:
             guard.seek(0)
             msvcrt.locking(guard.fileno(), msvcrt.LK_UNLCK, 1)
-    print("Starting Orange. Click it to see Claude Code sessions.")
+    print("Starting Orange. Click it to open Claude Desktop.")
 
 
 if __name__ == "__main__":

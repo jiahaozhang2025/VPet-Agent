@@ -12,7 +12,7 @@ internal static class WorkActivity
 {
     public static (string Text, string Graph, bool Loop) Look(this Phase phase) => phase switch
     {
-        Phase.Awaiting => ("Waiting for you", "think", true),
+        Phase.Awaiting => ("Waiting for you", "default", false),
         Phase.Thinking => ("Thinking…", "think", true),
         Phase.Coding => ("Writing code…", "workone", true),
         Phase.Command => ("Running a command…", "worktwo", true),

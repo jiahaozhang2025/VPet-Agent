@@ -59,17 +59,34 @@ internal static class ChatWindow
         return IntPtr.Zero;
     }
 
-    public static bool Open(string? profile)
+    private static IntPtr FindClaude()
+    {
+        foreach (var process in Process.GetProcessesByName("claude"))
+            using (process)
+            {
+                try
+                {
+                    if (process.MainWindowHandle != IntPtr.Zero &&
+                        string.Equals(Path.GetFileName(process.MainModule?.FileName), "claude.exe", StringComparison.OrdinalIgnoreCase))
+                        return process.MainWindowHandle;
+                }
+                catch (InvalidOperationException) { }
+                catch (System.ComponentModel.Win32Exception) { }
+            }
+        return IntPtr.Zero;
+    }
+
+    public static bool Open(string? profile, bool claude = false)
     {
         try
         {
-            var window = Find(profile);
+            var window = claude ? FindClaude() : Find(profile);
             if (window != IntPtr.Zero)
             {
                 if (IsIconic(window)) ShowWindowAsync(window, 9);
                 return SetForegroundWindow(window);
             }
-            Process.Start(new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App")
+            Process.Start(new ProcessStartInfo("explorer.exe", claude ? @"shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude" : @"shell:AppsFolder\OpenAI.Codex_2p2nqsd0c76g0!App")
                 { UseShellExecute = true });
             return true;
         }

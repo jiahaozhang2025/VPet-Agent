@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Linq;
 using VPet_Simulator.Core;
 using static VPet_Simulator.Core.GraphInfo;
 
@@ -13,15 +14,54 @@ internal sealed class WaitingMotion
     private string graph = "default";
     private bool walkNext;
 
-    public void Reset()
+    private bool native, preferCrawl = true;
+
+    public void Reset(Main pet)
     {
+        if (native) pet.MoveTimer.Stop();
+        native = false;
         next = default;
         remaining = default;
         graph = "default";
     }
 
-    public string Update(Main pet, DateTime now, bool allowMove)
+    public string? Update(Main pet, DateTime now, bool allowMove)
     {
+        // Let the stock movement definitions choose routes, edge transitions and matching
+        // start/loop/end graphs. Keep the bounded walk for pets without movement definitions.
+        if (pet.Core.Graph.GraphConfig?.Moves?.Any() == true)
+        {
+            if (native)
+            {
+                if (pet.DisplayType.Type == GraphType.Idel || (allowMove && pet.DisplayType.Type == GraphType.Move))
+                    return null;
+                pet.MoveTimer.Stop();
+                native = false;
+                next = now.AddSeconds(Random.Shared.Next(2, 6));
+            }
+            if (next == default)
+            {
+                next = now.AddSeconds(Random.Shared.Next(3, 6));
+                walkNext = true;
+            }
+            if (now < next) return "default";
+            next = now.AddSeconds(3);
+            if (walkNext && allowMove)
+            {
+                var crawls = pet.Core.Graph.GraphConfig.Moves.Where(m => m.Graph.StartsWith("crawl.", StringComparison.OrdinalIgnoreCase)
+                    && m.Triggered(pet)).ToArray();
+                if (preferCrawl && crawls.Length > 0)
+                {
+                    crawls[Random.Shared.Next(crawls.Length)].Display(pet);
+                    native = true;
+                }
+                else native = pet.DisplayToMove();
+                preferCrawl = !preferCrawl;
+            }
+            if (!native) native = pet.DisplayToIdel();
+            walkNext = !walkNext;
+            return native ? null : "default";
+        }
         if (next == default)
         {
             walkNext = true;
