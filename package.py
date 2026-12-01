@@ -18,7 +18,7 @@ def main():
     files = {
         f"{mod}/info.lps": ROOT / "mod" / mod / "info.lps",
         f"{mod}/plugin/VPetCompanion.dll": ROOT / "src/bin/Release/net8.0-windows/VPetCompanion.dll",
-        **{name: ROOT / name for name in ("configure.py", "hook.py", "README.md")},
+        **{name: ROOT / name for name in ("configure.py", "hook.py", "claude_pet.py", "README.md")},
     }
     target = output / "vpet-agent-companion-windows.zip"
     with TemporaryDirectory(dir=output) as tmp:

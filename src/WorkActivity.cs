@@ -6,12 +6,13 @@ using System.Text.RegularExpressions;
 
 namespace VPetCompanion;
 
-internal enum Phase { Ready, Thinking, Coding, Command, Output, Reply, Tool, Done }
+internal enum Phase { Ready, Thinking, Coding, Command, Output, Reply, Tool, Done, Awaiting }
 
 internal static class WorkActivity
 {
     public static (string Text, string Graph, bool Loop) Look(this Phase phase) => phase switch
     {
+        Phase.Awaiting => ("Waiting for you", "think", true),
         Phase.Thinking => ("Thinking…", "think", true),
         Phase.Coding => ("Writing code…", "workone", true),
         Phase.Command => ("Running a command…", "worktwo", true),
@@ -46,6 +47,7 @@ internal static class WorkActivity
         }
         return name switch
         {
+            "request_user_input" => Phase.Awaiting,
             "apply_patch" => Phase.Coding,
             "exec_command" => ShellWrite.IsMatch(input.Length == 0 ? payload.Field("arguments") : input)
                 ? Phase.Coding : Phase.Command,

@@ -86,13 +86,13 @@ internal sealed class DesktopActivity : IDisposable
                         if (HasWriter(path)) continue;
                         // A closed writer may have flushed its final record after the first read.
                         rollout.Read(path, started, events);
-                        if (rollout.IsActive) events.Enqueue(new[] { "SessionEnd", rollout.Session, "" });
+                        events.Enqueue(new[] { "SessionEnd", rollout.Session, "" });
                         rollouts.Remove(path);
                     }
                     catch (IOException)
                     {
                         if (File.Exists(path)) continue;
-                        if (rollout.IsActive) events.Enqueue(new[] { "SessionEnd", rollout.Session, "" });
+                        events.Enqueue(new[] { "SessionEnd", rollout.Session, "" });
                         rollouts.Remove(path);
                     }
                     catch (UnauthorizedAccessException) { }
@@ -112,7 +112,7 @@ internal sealed class DesktopActivity : IDisposable
             if (name.Length < 36 || !Guid.TryParseExact(name[^36..], "D", out var session)) return;
             try
             {
-                if (HasWriter(path)) rollouts.Add(path, new Rollout(Hash(session.ToString()), Path.GetDirectoryName(
+                if (HasWriter(path)) rollouts.Add(path, new Rollout(session.ToString(), Path.GetDirectoryName(
                     roots.First(root => path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))!));
             }
             catch (IOException) { }
@@ -150,7 +150,9 @@ internal sealed class DesktopActivity : IDisposable
         private readonly string profile;
         private readonly Dictionary<string, Phase> calls = new();
         private Phase phase;
-        public Rollout(string session, string profile) { Session = session; this.profile = profile; }
+        private readonly string threadId;
+        private string folder = "";
+        public Rollout(string id, string profile) { threadId = id; Session = Hash(id); this.profile = profile; }
 
         public string Session { get; }
         public bool IsActive => activeTurn != null;
@@ -161,7 +163,7 @@ internal sealed class DesktopActivity : IDisposable
             if (initialized && file.Length == position) return;
             if (file.Length < position) position = 0;
             file.Position = position;
-            if (!initialized) events.Enqueue(new[] { "Observe", Session, "" });
+            if (!initialized) events.Enqueue(new[] { "Observe", Session, threadId, profile });
             using var line = new MemoryStream();
             Span<byte> buffer = stackalloc byte[8192];
             int read;
@@ -184,7 +186,7 @@ internal sealed class DesktopActivity : IDisposable
             {
                 if (activeTurn != null)
                 {
-                    events.Enqueue(new[] { "UserPromptSubmit", Session, activeTurn, profile });
+                    events.Enqueue(new[] { "UserPromptSubmit", Session, activeTurn, profile, threadId, folder });
                     Report(events);
                 }
                 initialized = true;
@@ -192,12 +194,13 @@ internal sealed class DesktopActivity : IDisposable
         }
 
         private void Report(ConcurrentQueue<string[]> events) =>
-            events.Enqueue(new[] { "Activity", Session, activeTurn!, phase.ToString(), calls.Count > 0 ? "pending" : "" });
+            events.Enqueue(new[] { "Activity", Session, activeTurn!, (calls.ContainsValue(Phase.Awaiting) ? Phase.Awaiting : phase).ToString(), calls.Count > 0 ? "pending" : "" });
 
         private void Update(MemoryStream line, DateTime started, ConcurrentQueue<string[]> events)
         {
             var bytes = line.GetBuffer().AsMemory(0, (int)line.Length);
-            if (activeTurn == null && bytes.Span.IndexOf("\"task_started\""u8) < 0) return;
+            if (activeTurn == null && bytes.Span.IndexOf("\"task_started\""u8) < 0 &&
+                (initialized || bytes.Span.IndexOf("\"session_meta\""u8) < 0)) return;
             try
             {
                 using var document = JsonDocument.Parse(bytes);
@@ -205,6 +208,7 @@ internal sealed class DesktopActivity : IDisposable
                 if (record.ValueKind != JsonValueKind.Object || !record.TryGetProperty("payload", out var payload)
                     || payload.ValueKind != JsonValueKind.Object) return;
                 string type = record.Field("type"), kind = payload.Field("type");
+                if (type == "session_meta") { folder = payload.Field("cwd"); return; }
                 bool live = initialized || (record.TryGetProperty("timestamp", out var time) &&
                     time.ValueKind == JsonValueKind.String && time.TryGetDateTimeOffset(out var timestamp) && timestamp.UtcDateTime >= started);
                 if (type == "event_msg")
@@ -218,7 +222,7 @@ internal sealed class DesktopActivity : IDisposable
                         activeTurn = turn;
                         phase = Phase.Thinking;
                         calls.Clear();
-                        if (live) events.Enqueue(new[] { "UserPromptSubmit", Session, turn, profile });
+                        if (live) events.Enqueue(new[] { "UserPromptSubmit", Session, turn, profile, threadId, folder });
                     }
                     else if (activeTurn == turn)
                     {

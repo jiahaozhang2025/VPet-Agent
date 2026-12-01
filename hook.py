@@ -23,7 +23,16 @@ def forward(payload):
     def token(value):
         return hashlib.sha256(str(value).encode()).hexdigest()
     path = folder / f"{time.time_ns():020}-{uuid.uuid4().hex}.tmp"
-    path.write_text(json.dumps([event, token(session), token(payload["turn_id"]) if payload.get("turn_id") else ""]), encoding="utf-8")
+    data = [event, token(session), token(payload["turn_id"]) if payload.get("turn_id") else ""]
+    if event == "UserPromptSubmit":
+        try:
+            thread = str(uuid.UUID(str(session)))
+        except ValueError:
+            pass
+        else:
+            profile = os.environ.get("CODEX_HOME") or str(Path.home() / ".codex")
+            data += [profile, thread, str(payload.get("cwd") or "")]
+    path.write_text(json.dumps(data), encoding="utf-8")
     path.replace(path.with_suffix(".event"))
 
 
