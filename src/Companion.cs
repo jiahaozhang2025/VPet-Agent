@@ -16,7 +16,7 @@ namespace VPetCompanion;
 
 public sealed class Companion : MainPlugin
 {
-    public override string PluginName => "Chat Work Companion";
+    public override string PluginName => "VPet-Agent";
     private sealed class Turn
     {
         public required string Id;

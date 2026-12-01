@@ -3,11 +3,15 @@
 ## Install on Windows
 
 1. Install and run [VPet](https://store.steampowered.com/app/1920960/VPet/) once, then exit it. Install Python 3.8 or newer and the coding app you want to follow.
-2. Download [the plugin ZIP](https://github.com/jiahaozhang2025/vpet-agent-companion/releases/latest/download/vpet-agent-companion-windows.zip) and extract it into a folder you can keep.
-3. Find the VPet installation folder containing `VPet-Simulator.Windows.exe`. On Steam, open VPet’s **Manage → Browse local files**. Copy the extracted **1190_ChatWork** folder into VPet’s **mod** folder. The DLL should now be at `mod\1190_ChatWork\plugin\VPetCompanion.dll`.
-4. Start VPet and open **Settings → Mod management (MOD管理) → Chat Work Companion**. Enable the mod and **Enable code plugin (启用代码插件)**, then restart VPet. Select VPet’s default VUP character to use the recoloring presets.
+2. Download [the plugin ZIP](https://github.com/jiahaozhang2025/VPet-Agent/releases/latest/download/VPet-Agent-windows.zip) and extract it into a folder you can keep.
+3. Find the VPet installation folder containing `VPet-Simulator.Windows.exe`. On Steam, open VPet’s **Manage → Browse local files**. Copy the extracted **VPet-Agent** folder into VPet’s **mod** folder. The DLL should now be at `mod\VPet-Agent\plugin\VPetCompanion.dll`.
+4. Start VPet and open **Settings → Mod management (MOD管理) → VPet-Agent**. Enable the mod and **Enable code plugin (启用代码插件)**, then restart VPet. Select VPet’s default VUP character to use the recoloring presets.
 
-The `1190_ChatWork` folder contains `info.lps`, which gives VPet the name shown in mod settings, and `plugin/VPetCompanion.dll`, which connects session activity to the pet’s animations and controls.
+The `VPet-Agent` folder contains `info.lps`, which gives VPet the name shown in mod settings, and `plugin/VPetCompanion.dll`, which connects session activity to the pet’s animations and controls.
+
+### Upgrading from Chat Work Companion
+
+Exit each running pet. In VPet’s `mod` directory, rename the old `1190_ChatWork` folder to `VPet-Agent`, then copy the new release over it. Enable **VPet-Agent** and **Enable code plugin** in mod settings for each VPet profile you use. Your existing agent connections, palettes, and saved positions carry over.
 
 ## Connect Codex
 
@@ -63,8 +67,8 @@ For Codex, the plugin reads session records under each connected profile’s `se
 
 **If the pet stays idle**, check that Agent mode is active, that the setup command registered the profile used by your chat, and that VPet restarted after setup. A running plugin refreshes `%LOCALAPPDATA%\VPetChatWork\events\online`. If the file is missing or stale, check the code-plugin setting in VPet.
 
-**To uninstall**, exit VPet and remove `mod\1190_ChatWork`. If you installed the optional hooks, remove their entries pointing to this plugin’s `hook.py` from your profile or project’s `hooks.json`. You can then remove the extracted folder. Your companion settings stay in `%LOCALAPPDATA%\VPetChatWork` for a future installation.
+**To uninstall**, exit VPet and remove `mod\VPet-Agent`. If you installed the optional hooks, remove their entries pointing to this plugin’s `hook.py` from your profile or project’s `hooks.json`. You can then remove the extracted folder. Your companion settings stay in `%LOCALAPPDATA%\VPetChatWork` for a future installation.
 
 ## Build from source
 
-The plugin targets .NET 8 for Windows and builds against VPet’s published plugin interface 1.1.0.66. With the .NET 8 SDK (or a compatible newer SDK) and Python installed on Windows, run `python package.py` from the repository root. It restores the public NuGet dependency, builds the plugin, and writes the same installable layout to `dist/vpet-agent-companion-windows.zip`.
+The plugin targets .NET 8 for Windows and builds against VPet’s published plugin interface 1.1.0.66. With the .NET 8 SDK (or a compatible newer SDK) and Python installed on Windows, run `python package.py` from the repository root. It restores the public NuGet dependency, builds the plugin, and writes the same installable layout to `dist/VPet-Agent-windows.zip`.

@@ -1,4 +1,4 @@
-# VPet Agent Companion
+# VPet-Agent
 
 Original VUP character and animations by the **VUP-Simulator team**, from **VPet** by LorisYounger and contributors. [Original VPet project](https://github.com/LorisYounger/VPet) · [Artwork credits and terms](docs/artwork.md)
 
@@ -6,7 +6,7 @@ A Windows alternative to the built-in Codex pet for **Codex and Claude Code**. S
 
 ![Two desktop pets in action. One writes at a desk while the other crawls around waiting for input.](docs/images/companions.gif)
 
-**[Download the Windows plugin](https://github.com/jiahaozhang2025/vpet-agent-companion/releases/latest/download/vpet-agent-companion-windows.zip)** · [Setup and controls](docs/setup.md)
+**[Download the Windows plugin](https://github.com/jiahaozhang2025/VPet-Agent/releases/latest/download/VPet-Agent-windows.zip)** · [Setup and controls](docs/setup.md)
 
 ### Using your companion
 
@@ -16,9 +16,11 @@ A Windows alternative to the built-in Codex pet for **Codex and Claude Code**. S
 
 ## Install on Windows
 
+Already installed **Chat Work Companion**? [Upgrade to VPet-Agent](docs/setup.md#upgrading-from-chat-work-companion).
+
 1. Install [VPet](https://store.steampowered.com/app/1920960/VPet/) and Python 3.8 or newer.
-2. Extract the plugin ZIP and copy the included `1190_ChatWork` folder into VPet’s `mod` folder.
-3. In VPet’s mod settings, enable **Chat Work Companion** and **Enable code plugin**. Restart VPet and connect the app you use.
+2. Extract the plugin ZIP and copy the included `VPet-Agent` folder into VPet’s `mod` folder.
+3. In VPet’s mod settings, enable **VPet-Agent** and **Enable code plugin**. Restart VPet and connect the app you use.
 
 <a id="connect-claude-code-and-start-orange"></a>
 

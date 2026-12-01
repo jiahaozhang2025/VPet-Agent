@@ -14,7 +14,7 @@ def main():
     ], cwd=ROOT, check=True)
     output = ROOT / "dist"
     output.mkdir(exist_ok=True)
-    mod = "1190_ChatWork"
+    mod = "VPet-Agent"
     files = {
         f"{mod}/info.lps": ROOT / "mod" / mod / "info.lps",
         f"{mod}/plugin/VPetCompanion.dll": ROOT / "src/bin/Release/net8.0-windows/VPetCompanion.dll",
@@ -23,7 +23,7 @@ def main():
     for doc in (ROOT / "docs").rglob("*"):
         if doc.is_file():
             files[doc.relative_to(ROOT).as_posix()] = doc
-    target = output / "vpet-agent-companion-windows.zip"
+    target = output / "VPet-Agent-windows.zip"
     with TemporaryDirectory(dir=output) as tmp:
         archive = Path(tmp) / target.name
         with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
