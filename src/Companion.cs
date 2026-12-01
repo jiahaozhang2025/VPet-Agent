@@ -37,6 +37,12 @@ public sealed class Companion : MainPlugin
     private readonly Dictionary<string, AgentSession> codexRows = new();
     private string Home => Path.GetDirectoryName(inbox)!;
     private string ModeFile => Path.Combine(Home, "mode.txt");
+    private string StayFile => Path.Combine(Home, "stay-here");
+    private bool stayHere;
+    private Window? petWindow;
+    private PinnedPosition? savedSpot;
+    private Func<bool>? previousMove;
+    private static readonly Func<bool> StayInPlace = () => false;
     private DispatcherTimer? timer;
     private DesktopActivity? desktop;
     private CompanionView? view;
@@ -133,7 +139,10 @@ public sealed class Companion : MainPlugin
         else palette = PaletteSettings.Load(PalettePath);
         if (MW.Set?.PetGraph is null or "" or "vup" or "默认虚拟桌宠")
             paint=new PetPaint(MW.Main,palette.Current);
-        view = new CompanionView(MW.Main, ChangeMode, OpenApp, OpenPalette, OpenZoom, OpenSessions);
+        petWindow = Window.GetWindow(MW.Main);
+        SetStayHere(File.Exists(StayFile));
+        if (stayHere) savedSpot = PinnedPosition.Restore(StayFile, petWindow);
+        view = new CompanionView(MW.Main, ChangeMode, OpenApp, OpenPalette, OpenZoom, OpenSessions, stayHere, ChangeStayHere);
         view.SetBubbleColors(palette.Current.Bubble);
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         timer.Tick += Tick;
@@ -147,6 +156,46 @@ public sealed class Companion : MainPlugin
 
     private SessionSnapshot CodexSnapshot() => new(codexRows.Values.OrderBy(s => s.State switch
     { "Waiting" => 0, "Idle" => 1, _ => 2 }).ThenByDescending(s => s.Updated).ToArray(), Array.Empty<string>());
+
+    private bool ChangeStayHere(bool value)
+    {
+        try
+        {
+            if (value)
+            {
+                savedSpot = PinnedPosition.Capture(petWindow);
+                PinnedPosition.Save(StayFile, savedSpot);
+            }
+            else File.Delete(StayFile);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show("Could not save the pet’s movement preference. " + error.Message, PluginName);
+            return stayHere;
+        }
+        SetStayHere(value);
+        return stayHere;
+    }
+
+    private void SetStayHere(bool value)
+    {
+        if (stayHere == value) return;
+        stayHere = value;
+        var pet = MW.Main;
+        if (value)
+        {
+            previousMove = pet.DisplayMove;
+            pet.DisplayMove = StayInPlace;
+            waiting.Reset(pet);
+            if (pet.DisplayType?.Type == GraphType.Move)
+            {
+                pet.MoveTimer.Stop();
+                pet.DisplayToNomal();
+            }
+        }
+        else if (pet.DisplayMove == StayInPlace && previousMove != null)
+            pet.DisplayMove = previousMove;
+    }
 
     private void ChangeMode(bool work)
     {
@@ -265,7 +314,7 @@ public sealed class Companion : MainPlugin
             var (_, graph, loop) = phase.Look();
             if (phase is (Phase.Ready or Phase.Awaiting) && sessionsWindow == null && view?.Interacting != true && view?.Carrying != true)
             {
-                graph = waiting.Update(MW.Main, now, MW.Set?.AllowMove ?? true);
+                graph = waiting.Update(MW.Main, now, !stayHere && (MW.Set?.AllowMove ?? true));
                 loop = graph != "default";
             }
             else waiting.Reset(MW.Main);
@@ -273,10 +322,18 @@ public sealed class Companion : MainPlugin
                 Animate(phase, graph, loop);
         }
 
+        if (stayHere && System.Windows.Input.Mouse.LeftButton != System.Windows.Input.MouseButtonState.Pressed &&
+            PinnedPosition.Capture(petWindow) is { } spot && spot != savedSpot)
+        {
+            try { PinnedPosition.Save(StayFile, spot); savedSpot = spot; }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
+
         var pet = MW.Main;
         string current = JsonSerializer.Serialize(new
         {
             mode = agentMode ? "agent" : "play",
+            stay_here = stayHere,
             active_sessions = snapshot?.Sessions.Length ?? active.Count, desktop_sessions = active.Keys.Count(observed.Contains),
             waiting_sessions = waitingCount,
             working_sessions = snapshot?.Sessions.Count(s => s.State == "Working") ?? codexRows.Values.Count(s => s.State == "Working"),
@@ -377,6 +434,7 @@ public sealed class Companion : MainPlugin
         paletteWindow?.Close();
         view?.Dispose();
         paint?.Dispose();
+        SetStayHere(false);
         if (agentMode) SetMode(false);
     }
 }

@@ -19,6 +19,7 @@ internal sealed class CompanionView : IDisposable
     private readonly MenuItem workItem = new() { Header = "Switch to Agent mode" };
     private readonly MenuItem paletteItem = new() { Header = "Color palette…" };
     private readonly MenuItem zoomItem = new() { Header = "Zoom…" };
+    private readonly MenuItem playStay = new() { Header = "Stay here", IsCheckable = true };
     private readonly ScaleTransform captionScale = new();
     private bool? previousTaskbar;
     private string? previousTitle;
@@ -36,7 +37,8 @@ internal sealed class CompanionView : IDisposable
 
     public bool Interacting => Minimized || pet.IsMouseOver || down.HasValue || modeMenu.IsOpen;
 
-    public CompanionView(Pet pet, Action<bool> changeMode, Action openChat, Action openPalette, Action openZoom, Action openSessions)
+    public CompanionView(Pet pet, Action<bool> changeMode, Action openChat, Action openPalette, Action openZoom, Action openSessions,
+        bool stayHere, Func<bool, bool> changeStayHere)
     {
         this.pet = pet;
         this.openChat = openChat;
@@ -53,14 +55,27 @@ internal sealed class CompanionView : IDisposable
         modeMenu.Template = (ControlTemplate)chrome["ModeMenu"];
         modeMenu.MinWidth = 172;
         modeMenu.MaxWidth = double.PositiveInfinity;
-        void AddOption(string text, string symbol, Action action)
+        MenuItem AddOption(string text, string symbol, Action? action = null)
         {
             var item = new MenuItem { Header=text, Tag=symbol, Style=null, Template=(ControlTemplate)chrome["ModeOption"] };
-            item.Click += (_,_) => action();
+            if (action != null) item.Click += (_,_) => action();
             modeMenu.Items.Add(item);
+            return item;
         }
         AddOption("Switch to Play mode", "▷", () => changeMode(false));
         AddOption("Sessions…", "≡", openSessions);
+        var agentStay = AddOption("Stay here", "");
+        agentStay.IsCheckable = true;
+        agentStay.Click += ToggleStay;
+        playStay.Click += ToggleStay;
+        pet.ToolBar?.MenuSetting.Items.Insert(3, playStay);
+        void ToggleStay(object sender, RoutedEventArgs _) => ShowStay(changeStayHere(((MenuItem)sender).IsChecked));
+        void ShowStay(bool value)
+        {
+            agentStay.IsChecked = playStay.IsChecked = value;
+            agentStay.Tag = value ? "✓" : "○";
+        }
+        ShowStay(stayHere);
         AddOption("Color palette…", "◉", openPalette);
         AddOption("Zoom…", "⤢", openZoom);
         AddOption("Minimize to taskbar", "−", Minimize);
@@ -279,5 +294,6 @@ internal sealed class CompanionView : IDisposable
         pet.ToolBar?.MenuSetting.Items.Remove(workItem);
         pet.ToolBar?.MenuSetting.Items.Remove(paletteItem);
         pet.ToolBar?.MenuSetting.Items.Remove(zoomItem);
+        pet.ToolBar?.MenuSetting.Items.Remove(playStay);
     }
 }

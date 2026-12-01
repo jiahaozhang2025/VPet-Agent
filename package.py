@@ -20,6 +20,9 @@ def main():
         f"{mod}/plugin/VPetCompanion.dll": ROOT / "src/bin/Release/net8.0-windows/VPetCompanion.dll",
         **{name: ROOT / name for name in ("configure.py", "hook.py", "claude_pet.py", "README.md")},
     }
+    for doc in (ROOT / "docs").rglob("*"):
+        if doc.is_file():
+            files[doc.relative_to(ROOT).as_posix()] = doc
     target = output / "vpet-agent-companion-windows.zip"
     with TemporaryDirectory(dir=output) as tmp:
         archive = Path(tmp) / target.name
