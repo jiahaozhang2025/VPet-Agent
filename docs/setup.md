@@ -2,24 +2,30 @@
 
 ## Install on Windows
 
-1. Install and run [VPet](https://store.steampowered.com/app/1920960/VPet/) once, then exit it. Install Python 3.8 or newer and the coding app you want to follow. Claude Code users can skip the Codex registration in step 4 and follow the Orange instructions below.
+1. Install and run [VPet](https://store.steampowered.com/app/1920960/VPet/) once, then exit it. Install Python 3.8 or newer and the coding app you want to follow.
 2. Download [the plugin ZIP](https://github.com/jiahaozhang2025/vpet-agent-companion/releases/latest/download/vpet-agent-companion-windows.zip) and extract it into a folder you can keep.
 3. Find the VPet installation folder containing `VPet-Simulator.Windows.exe`. On Steam, open VPet’s **Manage → Browse local files**. Copy the extracted **1190_ChatWork** folder into VPet’s **mod** folder. The DLL should now be at `mod\1190_ChatWork\plugin\VPetCompanion.dll`.
-4. **For Codex**, in the extracted folder, open PowerShell and run `python configure.py --desktop`. This connects the current Codex profile. If you use several profiles, run it once for each with that profile’s `CODEX_HOME` set.
-5. Start VPet and open **Settings → Mod management (MOD管理) → Chat Work Companion**. Enable the mod and **Enable code plugin (启用代码插件)**, then restart VPet. Select VPet’s default VUP character to use the recoloring presets.
-6. Start a **new Codex turn**. Hover over the pet. The bubble should change from **Waiting for you** to **Thinking…**, then follow the turn’s activity. On completion, the pet celebrates and returns to idle.
+4. Start VPet and open **Settings → Mod management (MOD管理) → Chat Work Companion**. Enable the mod and **Enable code plugin (启用代码插件)**, then restart VPet. Select VPet’s default VUP character to use the recoloring presets.
 
-The plugin targets .NET 8 for Windows and builds against VPet’s published plugin interface 1.1.0.66. Desktop activity tracking requires a Codex profile that writes local session records.
+The `1190_ChatWork` folder contains `info.lps`, which gives VPet the name shown in mod settings, and `plugin/VPetCompanion.dll`, which connects session activity to the pet’s animations and controls.
 
-## Connect Claude Code and start Orange
+## Connect Codex
 
-After enabling the plugin, open PowerShell in the extracted release folder. Start the second pet with the path to your VPet executable. Only the first launch needs the path.
+Open PowerShell in the extracted folder and run `python configure.py --desktop`. This connects the current Codex profile. If you use several profiles, run the command once per profile with its `CODEX_HOME` set. Start a new turn and hover over the pet to see its status change.
+
+Desktop activity tracking requires a Codex profile that writes local session records.
+
+<a id="connect-claude-code-and-start-orange"></a>
+
+## Connect Claude Code
+
+After enabling the plugin, open PowerShell in the extracted release folder. Start the companion with the path to your VPet executable. Only the first launch needs the path.
 
 ```powershell
 python claude_pet.py --vpet "C:\path\to\VPet-Simulator.Windows.exe"
 ```
 
-On subsequent launches, run `python claude_pet.py`. Orange has its own VPet save, zoom, mode, and palette. The launcher remembers its sources. Local collection reads Claude Code’s `sessions/<pid>.json` status records from `CLAUDE_CONFIG_DIR` or `~/.claude`. It checks process identity to discard exited sessions. Claude Code writes these records automatically on supported versions.
+On subsequent launches, run `python claude_pet.py`. This companion has its own VPet save, zoom, mode, and palette. The launcher remembers its sources. Local collection reads Claude Code’s `sessions/<pid>.json` status records from `CLAUDE_CONFIG_DIR` or `~/.claude`. It checks process identity to discard exited sessions. Claude Code writes these records automatically on supported versions.
 
 To include SSH sessions, run the launcher with the same OpenSSH alias you use to reach the machine running Claude. Repeat `--ssh` for each host. The SSH reader needs Python 3.8+ and a known host key and login that works with `ssh -o BatchMode=yes my-server true`. It streams status over SSH and exits when disconnected. On a load-balanced cluster, choose the actual login or compute node running the sessions. You can supply an OpenSSH config with `--ssh-config`.
 
@@ -29,15 +35,15 @@ python claude_pet.py --ssh my-server
 
 If the remote home is already mounted on Windows, `python claude_pet.py --ssh-home "Z:\home\me\.claude"` also picks up SSH conversations managed by Claude Desktop. This fallback uses the last reported state, a matching Desktop attachment and a 24-hour update window. The direct SSH reader checks the live process and takes precedence for its node. Plain remote terminal sessions need the direct reader. Use `--local-home` or repeat `--desktop-data` to supply custom Claude configuration or Desktop data directories.
 
-Left-click Orange to bring Claude Desktop forward. To browse waiting and working sessions, right-click and choose **Sessions…**. Requests for input and idle sessions awaiting your next prompt come first. **Open session** takes Desktop users to the selected conversation, including its SSH connection. For a terminal-only conversation the picker offers **Attach in terminal** for a background agent or **Resume in terminal** for a foreground session. Resume opens a new terminal view of that conversation. Terminal actions require Windows Terminal and the Claude CLI on the relevant machine.
+Left-click the pet to bring Claude Desktop forward. To browse waiting and working sessions, right-click and choose **Sessions…**. Requests for input and idle sessions awaiting your next prompt come first. **Open session** takes Desktop users to the selected conversation, including its SSH connection. For a terminal-only conversation the picker offers **Attach in terminal** for a background agent or **Resume in terminal** for a foreground session. Resume opens a new terminal view of that conversation. Terminal actions require Windows Terminal and the Claude CLI on the relevant machine.
 
-Orange reads Claude Code status metadata, including the session ID, title and working directory. It does not need your chat transcripts, credentials, API key or a prompt in each session. Source connection errors appear in the picker. This integration covers Claude Code in Desktop and terminals.
+The companion reads Claude Code status metadata, including the session ID, title and working directory. It does not need your chat transcripts, credentials, API key or a prompt in each session. Source connection errors appear in the picker. This integration covers Claude Code in Desktop and terminals.
 
 ## Use the pet
 
 | Control | What it does |
 | --- | --- |
-| Left-click in Agent mode | Purple brings the Codex desktop app forward. Orange brings Claude Desktop forward. |
+| Left-click in Agent mode | Brings the connected desktop app forward. |
 | Drag the pet | Picks up the pet, shows its carry animation, and sets it down on release |
 | Hover over the pet | Shows its current status bubble until the pointer leaves |
 | Right-click → Sessions… | Opens the waiting and working session list |
@@ -51,7 +57,7 @@ Agent mode pauses the normal simulation, including hunger and thirst. While wait
 
 ## How the connection works
 
-The plugin reads session records under each connected profile’s `sessions` directory on your computer. It uses activity types and tool calls to choose animations. The bubble shows short activity labels. Profile registrations, palette settings, mode, and the live status file are kept under `%LOCALAPPDATA%\VPetChatWork`. Palette selection controls appearance. Each VPet instance follows its own agent connection.
+For Codex, the plugin reads session records under each connected profile’s `sessions` directory on your computer. It uses activity types and tool calls to choose animations. The bubble shows short activity labels. Profile registrations, palette settings, mode, and the live status file are kept under `%LOCALAPPDATA%\VPetChatWork`. Palette selection controls appearance. Each VPet instance follows its own agent connection.
 
 **Optional CLI hooks.** For sessions without local activity records, run `python configure.py --global` for the current profile, or `python configure.py "C:\path\to\project"` for one project. Keep `configure.py` and `hook.py` in their extracted location and review the registered hooks in Codex. Hooks correlate events using hashed identifiers. A prompt-start event also supplies the local thread ID and project path for navigation. Detailed tool animations use desktop session records.
 
@@ -61,4 +67,4 @@ The plugin reads session records under each connected profile’s `sessions` dir
 
 ## Build from source
 
-With the .NET 8 SDK (or a compatible newer SDK) and Python installed on Windows, run `python package.py` from the repository root. It restores the public NuGet dependency, builds the plugin, and writes the same installable layout to `dist/vpet-agent-companion-windows.zip`.
+The plugin targets .NET 8 for Windows and builds against VPet’s published plugin interface 1.1.0.66. With the .NET 8 SDK (or a compatible newer SDK) and Python installed on Windows, run `python package.py` from the repository root. It restores the public NuGet dependency, builds the plugin, and writes the same installable layout to `dist/vpet-agent-companion-windows.zip`.
