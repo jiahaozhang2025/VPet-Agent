@@ -92,23 +92,71 @@ internal sealed class ClaudeSessions : IDisposable
 
     public ClaudeSessions(string folder) => worker = Task.Run(() => Watch(folder, stop.Token));
 
+    private static SessionSnapshot Sorted(SessionSnapshot snapshot) => snapshot with
+    {
+        Sessions = snapshot.Sessions.OrderBy(s => s.State switch
+        { "Waiting" => 0, "Idle" => 1, "Working" => 2, _ => 3 }).ThenByDescending(s => s.Updated).ToArray()
+    };
+
+    private sealed record Connection(string? Python, string? Script, string? Local, string[]? Desktop)
+    {
+        // The launcher (claude_pet.py) adds SSH sources; without it the plugin reads local records itself.
+        public bool UsesLauncher => File.Exists(Python) && File.Exists(Script);
+
+        public static Connection Load(string path)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(path));
+                var root = doc.RootElement;
+                string? Get(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+                var desktop = root.TryGetProperty("desktop", out var list) && list.ValueKind == JsonValueKind.Array
+                    ? list.EnumerateArray().Where(v => v.ValueKind == JsonValueKind.String).Select(v => v.GetString()!).ToArray() : null;
+                return new Connection(Get("python"), Get("script"), Get("local"), desktop);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            { return new Connection(null, null, null, null); }
+        }
+    }
+
+    private static DateTime Revision(string path) => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+
+    private async Task ReadLocally(Connection config, string connection, CancellationToken token)
+    {
+        var reader = new LocalClaude(config.Local ?? Follow.DefaultClaudeHome, config.Desktop ??
+            new[] { Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Claude") });
+        var revision = Revision(connection);
+        while (!token.IsCancellationRequested && Revision(connection) == revision)
+        {
+            try { latest = Sorted(reader.Read()); }
+            catch (Exception error) when (error is not OperationCanceledException)
+            { latest = SessionSnapshot.Message("Could not read Claude Code sessions"); }
+            await Task.Delay(2000, token);
+        }
+    }
+
     private async Task Watch(string folder, CancellationToken token)
     {
         try
         {
             while (!token.IsCancellationRequested)
             {
+                string connection = Path.Combine(folder, "connection.json");
+                var config = Connection.Load(connection);
+                if (!config.UsesLauncher)
+                {
+                    await ReadLocally(config, connection, token);
+                    continue;
+                }
                 try
                 {
-                    string connection = Path.Combine(folder, "connection.json");
                     var revision = File.GetLastWriteTimeUtc(connection);
-                    using var doc = JsonDocument.Parse(File.ReadAllText(connection));
-                    var start = new ProcessStartInfo(doc.RootElement.GetProperty("python").GetString()!)
+                    var start = new ProcessStartInfo(config.Python!)
                     {
                         UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true,
                         RedirectStandardOutput = true
                     };
-                    start.ArgumentList.Add(doc.RootElement.GetProperty("script").GetString()!);
+                    start.ArgumentList.Add(config.Script!);
                     start.ArgumentList.Add("--watch");
                     using var process = Process.Start(start) ?? throw new IOException("Could not start the session reader.");
                     using var registration = token.Register(() => {
@@ -122,12 +170,7 @@ internal sealed class ClaudeSessions : IDisposable
                             break;
                         }
                         var snapshot = JsonSerializer.Deserialize<SessionSnapshot>(line);
-                        if (snapshot?.Sessions != null && snapshot.Errors != null)
-                        {
-                            var sorted = snapshot.Sessions.OrderBy(s => s.State switch
-                            { "Waiting" => 0, "Idle" => 1, "Working" => 2, _ => 3 }).ThenByDescending(s => s.Updated).ToArray();
-                            latest = snapshot with { Sessions = sorted };
-                        }
+                        if (snapshot?.Sessions != null && snapshot.Errors != null) latest = Sorted(snapshot);
                     }
                     latest = SessionSnapshot.Message("Reconnecting to Claude Code…");
                 }

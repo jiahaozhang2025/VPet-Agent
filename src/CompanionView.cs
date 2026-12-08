@@ -20,6 +20,10 @@ internal sealed class CompanionView : IDisposable
     private readonly MenuItem paletteItem = new() { Header = "Color palette…" };
     private readonly MenuItem zoomItem = new() { Header = "Zoom…" };
     private readonly MenuItem playStay = new() { Header = "Stay here", IsCheckable = true };
+    private readonly MenuItem playFollow = new() { Header = "Follow" };
+    private readonly MenuItem playCodex = new() { Header = "Codex", IsCheckable = true };
+    private readonly MenuItem playClaude = new() { Header = "Claude Code", IsCheckable = true };
+    private MenuItem? agentCodex, agentClaude;
     private readonly ScaleTransform captionScale = new();
     private bool? previousTaskbar;
     private string? previousTitle;
@@ -38,7 +42,7 @@ internal sealed class CompanionView : IDisposable
     public bool Interacting => Minimized || pet.IsMouseOver || down.HasValue || modeMenu.IsOpen;
 
     public CompanionView(Pet pet, Action<bool> changeMode, Action openChat, Action openPalette, Action openZoom, Action openSessions,
-        bool stayHere, Func<bool, bool> changeStayHere)
+        bool stayHere, Func<bool, bool> changeStayHere, bool followClaude, Action<bool> changeFollow)
     {
         this.pet = pet;
         this.openChat = openChat;
@@ -64,11 +68,19 @@ internal sealed class CompanionView : IDisposable
         }
         AddOption("Switch to Play mode", "▷", () => changeMode(false));
         AddOption("Sessions…", "≡", openSessions);
+        agentCodex = AddOption("Follow Codex", "", () => changeFollow(false));
+        agentClaude = AddOption("Follow Claude Code", "", () => changeFollow(true));
+        playCodex.Click += (_, _) => changeFollow(false);
+        playClaude.Click += (_, _) => changeFollow(true);
+        playFollow.Items.Add(playCodex);
+        playFollow.Items.Add(playClaude);
+        ShowFollow(followClaude);
         var agentStay = AddOption("Stay here", "");
         agentStay.IsCheckable = true;
         agentStay.Click += ToggleStay;
         playStay.Click += ToggleStay;
         pet.ToolBar?.MenuSetting.Items.Insert(3, playStay);
+        pet.ToolBar?.MenuSetting.Items.Insert(4, playFollow);
         void ToggleStay(object sender, RoutedEventArgs _) => ShowStay(changeStayHere(((MenuItem)sender).IsChecked));
         void ShowStay(bool value)
         {
@@ -79,6 +91,12 @@ internal sealed class CompanionView : IDisposable
         AddOption("Color palette…", "◉", openPalette);
         AddOption("Zoom…", "⤢", openZoom);
         AddOption("Minimize to taskbar", "−", Minimize);
+        // Agent mode hides VPet's toolbar, which is where its own Exit lives.
+        AddOption("Exit VPet", "×", () =>
+        {
+            if (pet.ToolBar != null) pet.ToolBar.Visibility = Visibility.Collapsed;
+            window?.Close();
+        });
 
         caption.LayoutTransform = captionScale;
         caption.ContentTemplate = (DataTemplate)chrome["StatusBalloon"];
@@ -107,6 +125,15 @@ internal sealed class CompanionView : IDisposable
         pet.PreviewMouseMove += Move;
         pet.PreviewMouseRightButtonDown += RightDown;
         pet.LostMouseCapture += LostCapture;
+    }
+
+    /// <summary>Marks which app the pet follows in both the Agent-mode and Play-mode menus.</summary>
+    public void ShowFollow(bool claude)
+    {
+        playCodex.IsChecked = !claude;
+        playClaude.IsChecked = claude;
+        if (agentCodex != null) agentCodex.Tag = claude ? "○" : "✓";
+        if (agentClaude != null) agentClaude.Tag = claude ? "✓" : "○";
     }
 
     private void Minimize()
@@ -295,5 +322,6 @@ internal sealed class CompanionView : IDisposable
         pet.ToolBar?.MenuSetting.Items.Remove(paletteItem);
         pet.ToolBar?.MenuSetting.Items.Remove(zoomItem);
         pet.ToolBar?.MenuSetting.Items.Remove(playStay);
+        pet.ToolBar?.MenuSetting.Items.Remove(playFollow);
     }
 }

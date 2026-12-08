@@ -17,6 +17,8 @@ def main():
     mod = "VPet-Agent"
     files = {
         f"{mod}/info.lps": ROOT / "mod" / mod / "info.lps",
+        # VPet shows icon.png in mod settings and requires it (500 KB max) for Workshop uploads.
+        f"{mod}/icon.png": ROOT / "mod" / mod / "icon.png",
         f"{mod}/plugin/VPetCompanion.dll": ROOT / "src/bin/Release/net8.0-windows/VPetCompanion.dll",
         **{name: ROOT / name for name in ("configure.py", "hook.py", "claude_pet.py", "README.md")},
     }

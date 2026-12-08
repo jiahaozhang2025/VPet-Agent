@@ -31,8 +31,12 @@ public sealed class Companion : MainPlugin
     private readonly Dictionary<string, Turn> active = new();
     private readonly HashSet<string> observed = new();
     private readonly string inbox;
-    private readonly bool isClaude;
+    // The Orange pet opened by claude_pet.py has its own save, settings folder and palette.
+    private readonly bool claudeInstance;
+    // Which app this pet follows; switchable from the menus and mod settings.
+    private bool followClaude;
     private ClaudeSessions? claude;
+    private SettingsWindow? settingsWindow;
     private SessionsWindow? sessionsWindow;
     private readonly Dictionary<string, AgentSession> codexRows = new();
     private string Home => Path.GetDirectoryName(inbox)!;
@@ -62,7 +66,51 @@ public sealed class Companion : MainPlugin
     private PaletteSettings palette=PaletteSettings.Default;
     private string PalettePath => Path.Combine(Home,"palette.json");
 
-    public override void Setting() => MW.Main.Dispatcher.Invoke(OpenPalette);
+    public override void Setting() => MW.Main.Dispatcher.Invoke(OpenSettings);
+
+    private void OpenSettings()
+    {
+        if (settingsWindow != null) { settingsWindow.Activate(); return; }
+        settingsWindow = new SettingsWindow(followClaude, ChangeFollow, OpenPalette);
+        if (Window.GetWindow(MW.Main) is Window owner) settingsWindow.Owner = owner;
+        settingsWindow.Closed += (_, _) => settingsWindow = null;
+        settingsWindow.Show();
+    }
+
+    private void StartSource()
+    {
+        claude?.Dispose();
+        claude = null;
+        desktop?.Dispose();
+        desktop = null;
+        active.Clear();
+        observed.Clear();
+        codexRows.Clear();
+        doneUntil = DateTime.MinValue;
+        displayed = null;
+        lastProfile = null;
+        if (followClaude) claude = new ClaudeSessions(Follow.ClaudeFolder);
+        else desktop = new DesktopActivity(Follow.CodexHomes(), started);
+    }
+
+    private void ChangeFollow(bool toClaude)
+    {
+        if (toClaude == followClaude) return;
+        try { Follow.SaveClaude(Home, toClaude); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show("Could not save which app to follow. " + error.Message, PluginName);
+            view?.ShowFollow(followClaude);
+            settingsWindow?.ShowFollow(followClaude);
+            return;
+        }
+        followClaude = toClaude;
+        sessionsWindow?.Close();
+        StartSource();
+        view?.ShowFollow(toClaude);
+        settingsWindow?.ShowFollow(toClaude);
+        Tick(null, EventArgs.Empty);
+    }
 
     private void OpenPalette()
     {
@@ -108,20 +156,19 @@ public sealed class Companion : MainPlugin
 
     public Companion(IMainWindow window) : base(window)
     {
-        isClaude = window.PrefixSave == "-vpet-claude";
-        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VPetChatWork");
-        inbox = Path.Combine(isClaude ? Path.Combine(root, "Claude") : root, "events");
+        claudeInstance = window.PrefixSave == "-vpet-claude";
+        inbox = Path.Combine(claudeInstance ? Follow.ClaudeFolder : Follow.Root, "events");
     }
 
     private void OpenApp()
     {
-        if (!ChatWindow.Open(lastProfile, isClaude)) focusErrorUntil = DateTime.UtcNow.AddSeconds(3);
+        if (!ChatWindow.Open(lastProfile, followClaude)) focusErrorUntil = DateTime.UtcNow.AddSeconds(3);
     }
 
     private void OpenSessions()
     {
         if (sessionsWindow != null) { sessionsWindow.Activate(); return; }
-        var picker = new SessionsWindow(isClaude ? "Claude Code" : "Codex") { Owner = Window.GetWindow(MW.Main) };
+        var picker = new SessionsWindow(followClaude ? "Claude Code" : "Codex") { Owner = Window.GetWindow(MW.Main) };
         sessionsWindow = picker;
         picker.Closed += (_, _) => sessionsWindow = null;
         picker.Refresh(claude?.Latest ?? CodexSnapshot());
@@ -132,9 +179,9 @@ public sealed class Companion : MainPlugin
     {
         started = DateTime.UtcNow;
         Directory.CreateDirectory(inbox);
-        if (isClaude) claude = new ClaudeSessions(Home);
-        else desktop = new DesktopActivity(Path.Combine(Home, "codex-homes.json"), started);
-        if (isClaude && !File.Exists(PalettePath))
+        followClaude = Follow.LoadClaude(Home, claudeInstance);
+        StartSource();
+        if (claudeInstance && !File.Exists(PalettePath))
             palette = PaletteSettings.Load(Path.Combine(Path.GetDirectoryName(Home)!, "palette.json")) with { Selected = "Orange" };
         else palette = PaletteSettings.Load(PalettePath);
         if (MW.Set?.PetGraph is null or "" or "vup" or "默认虚拟桌宠")
@@ -142,7 +189,8 @@ public sealed class Companion : MainPlugin
         petWindow = Window.GetWindow(MW.Main);
         SetStayHere(File.Exists(StayFile));
         if (stayHere) savedSpot = PinnedPosition.Restore(StayFile, petWindow);
-        view = new CompanionView(MW.Main, ChangeMode, OpenApp, OpenPalette, OpenZoom, OpenSessions, stayHere, ChangeStayHere);
+        view = new CompanionView(MW.Main, ChangeMode, OpenApp, OpenPalette, OpenZoom, OpenSessions, stayHere, ChangeStayHere,
+            followClaude, ChangeFollow);
         view.SetBubbleColors(palette.Current.Bubble);
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         timer.Tick += Tick;
@@ -274,7 +322,8 @@ public sealed class Companion : MainPlugin
                     try { data = JsonSerializer.Deserialize<string[]>(File.ReadAllText(path)); }
                     catch (JsonException) { }
                 File.Delete(path);
-                if ((data is { Length: 3 } || data is { Length: 6 } && data[0] == "UserPromptSubmit") && !observed.Contains(data[1])) Receive(data);
+                // Hook events come from Codex; a pet following Claude Code only clears them.
+                if (!followClaude && (data is { Length: 3 } || data is { Length: 6 } && data[0] == "UserPromptSubmit") && !observed.Contains(data[1])) Receive(data);
             }
         }
         catch (IOException) { }
@@ -309,7 +358,7 @@ public sealed class Companion : MainPlugin
         if (agentMode)
         {
             UpdateDeadlines();
-            if (focusErrorUntil > now) description = isClaude ? "Click again to open Claude" : "Click again to open ChatGPT";
+            if (focusErrorUntil > now) description = followClaude ? "Click again to open Claude" : "Click again to open ChatGPT";
             view?.Describe(phase, description);
             var (_, graph, loop) = phase.Look();
             if (phase is (Phase.Ready or Phase.Awaiting) && sessionsWindow == null && view?.Interacting != true && view?.Carrying != true)
@@ -333,6 +382,7 @@ public sealed class Companion : MainPlugin
         string current = JsonSerializer.Serialize(new
         {
             mode = agentMode ? "agent" : "play",
+            follow = followClaude ? "claude" : "codex",
             stay_here = stayHere,
             active_sessions = snapshot?.Sessions.Length ?? active.Count, desktop_sessions = active.Keys.Count(observed.Contains),
             waiting_sessions = waitingCount,
@@ -426,7 +476,9 @@ public sealed class Companion : MainPlugin
         timer?.Stop();
         timer = null;
         sessionsWindow?.Close();
+        settingsWindow?.Close();
         claude?.Dispose();
+        claude = null;
         desktop?.Dispose();
         desktop = null;
         generation++;

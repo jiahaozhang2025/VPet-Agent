@@ -20,17 +20,10 @@ internal sealed class DesktopActivity : IDisposable
     private readonly ConcurrentQueue<string[]> events = new();
     private readonly Dictionary<string, Rollout> rollouts = new(StringComparer.OrdinalIgnoreCase);
 
-    public DesktopActivity(string configuration, DateTime started)
+    public DesktopActivity(IEnumerable<string> codexHomes, DateTime started)
     {
         this.started = started;
-        try
-        {
-            roots = (JsonSerializer.Deserialize<string[]>(File.ReadAllText(configuration)) ?? Array.Empty<string>())
-                .Select(home => Path.Combine(home, "sessions")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        }
-        catch (IOException) { roots = Array.Empty<string>(); }
-        catch (UnauthorizedAccessException) { roots = Array.Empty<string>(); }
-        catch (JsonException) { roots = Array.Empty<string>(); }
+        roots = codexHomes.Select(home => Path.Combine(home, "sessions")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (roots.Length != 0) worker = Task.Run(Watch);
     }
 

@@ -18,9 +18,11 @@ A Windows alternative to the built-in Codex pet for **Codex and Claude Code**. S
 
 Already installed **Chat Work Companion**? [Upgrade to VPet-Agent](docs/setup.md#upgrading-from-chat-work-companion).
 
-1. Install [VPet](https://store.steampowered.com/app/1920960/VPet/) and Python 3.8 or newer.
+1. Install [VPet](https://store.steampowered.com/app/1920960/VPet/).
 2. Extract the plugin ZIP and copy the included `VPet-Agent` folder into VPet’s `mod` folder.
-3. In VPet’s mod settings, enable **VPet-Agent** and **Enable code plugin**. Restart VPet and connect the app you use.
+3. In VPet’s mod settings, enable **VPet-Agent** and **Enable code plugin**, then restart VPet.
+
+The pet starts following whichever app you used last. To switch, right-click it and choose **Follow Codex** or **Follow Claude Code**. Python is only needed for extras such as SSH sessions or a second pet.
 
 <a id="connect-claude-code-and-start-orange"></a>
 
