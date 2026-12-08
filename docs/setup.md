@@ -13,6 +13,8 @@ The `VPet-Agent` folder contains `info.lps`, which gives VPet the name shown in 
 
 The first time it starts, the pet follows whichever of Codex and Claude Code you used most recently. To switch, right-click the pet and choose **Follow Codex** or **Follow Claude Code**. In Play mode the same choice is under **System → Follow**. You can also select VPet-Agent in mod settings and click **MOD设置 (Mod settings)**. Each pet remembers its choice.
 
+Agent mode follows VPet’s language setting in Play mode. Its menus, status messages, and dialogs support English, Simplified Chinese, and Traditional Chinese.
+
 ### Upgrading from Chat Work Companion
 
 Exit each running pet. In VPet’s `mod` directory, rename the old `1190_ChatWork` folder to `VPet-Agent`, then copy the new release over it. Enable **VPet-Agent** and **Enable code plugin** in mod settings for each VPet profile you use. Your existing agent connections, palettes, and saved positions carry over.

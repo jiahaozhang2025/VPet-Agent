@@ -53,11 +53,12 @@ public sealed class Companion : MainPlugin
     private PetPaint? paint;
     private PaletteWindow? paletteWindow;
     private ZoomWindow? zoomWindow;
+    private AgentLanguage Language => AgentText.FromVPet(MW.Set?.Language);
 
     private void OpenZoom()
     {
         if (zoomWindow != null) { zoomWindow.Activate(); return; }
-        zoomWindow = new ZoomWindow(MW.Set.ZoomLevel * 2, scale => MW.SetZoomLevel(scale / 2));
+        zoomWindow = new ZoomWindow(MW.Set.ZoomLevel * 2, scale => MW.SetZoomLevel(scale / 2), Language);
         zoomWindow.Owner = Window.GetWindow(MW.Main);
         zoomWindow.Closed += (_, _) => zoomWindow = null;
         zoomWindow.ShowDialog();
@@ -72,6 +73,7 @@ public sealed class Companion : MainPlugin
     {
         if (settingsWindow != null) { settingsWindow.Activate(); return; }
         settingsWindow = new SettingsWindow(followClaude, ChangeFollow, OpenPalette);
+        settingsWindow.SetLanguage(Language);
         if (Window.GetWindow(MW.Main) is Window owner) settingsWindow.Owner = owner;
         settingsWindow.Closed += (_, _) => settingsWindow = null;
         settingsWindow.Show();
@@ -99,7 +101,7 @@ public sealed class Companion : MainPlugin
         try { Follow.SaveClaude(Home, toClaude); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show("Could not save which app to follow. " + error.Message, PluginName);
+            MessageBox.Show(Language.Text("Could not save which app to follow.") + " " + error.Message, PluginName);
             view?.ShowFollow(followClaude);
             settingsWindow?.ShowFollow(followClaude);
             return;
@@ -123,7 +125,7 @@ public sealed class Companion : MainPlugin
             palette=chosen;
             if (!chosen.Current.SameSprite(before))
                 paint?.Change(chosen.Current);
-        });
+        }, Language);
         paletteWindow.Closed+=(_,_)=>paletteWindow=null;
         if (Window.GetWindow(MW.Main) is Window owner) paletteWindow.Owner=owner;
         paletteWindow.ShowDialog();
@@ -171,7 +173,7 @@ public sealed class Companion : MainPlugin
         var picker = new SessionsWindow(followClaude ? "Claude Code" : "Codex") { Owner = Window.GetWindow(MW.Main) };
         sessionsWindow = picker;
         picker.Closed += (_, _) => sessionsWindow = null;
-        picker.Refresh(claude?.Latest ?? CodexSnapshot());
+        picker.Refresh(claude?.Latest ?? CodexSnapshot(), Language);
         picker.Show();
     }
 
@@ -191,6 +193,7 @@ public sealed class Companion : MainPlugin
         if (stayHere) savedSpot = PinnedPosition.Restore(StayFile, petWindow);
         view = new CompanionView(MW.Main, ChangeMode, OpenApp, OpenPalette, OpenZoom, OpenSessions, stayHere, ChangeStayHere,
             followClaude, ChangeFollow);
+        view.SetLanguage(Language);
         view.SetBubbleColors(palette.Current.Bubble);
         timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
         timer.Tick += Tick;
@@ -218,7 +221,7 @@ public sealed class Companion : MainPlugin
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show("Could not save the pet’s movement preference. " + error.Message, PluginName);
+            MessageBox.Show(Language.Text("Could not save the pet’s movement preference.") + " " + error.Message, PluginName);
             return stayHere;
         }
         SetStayHere(value);
@@ -330,6 +333,9 @@ public sealed class Companion : MainPlugin
         catch (UnauthorizedAccessException) { }
 
         var now = DateTime.UtcNow;
+        var language = Language;
+        view?.SetLanguage(language);
+        settingsWindow?.SetLanguage(language);
         var turn = active.Values.MaxBy(t => t.Changed);
         var phase = now < doneUntil ? Phase.Done : Phase.Ready;
         if (turn != null)
@@ -347,19 +353,19 @@ public sealed class Companion : MainPlugin
             phase = waitingCount > 0 || !working ? Phase.Ready : Phase.Thinking;
             description = waitingCount > 0 ? "Waiting for you" : working ? "Working…" :
                 snapshot.Errors.Length > 0 ? "Check connection" : snapshot.Sessions.Length > 0 ? "Status unknown" : "No active sessions";
-            sessionsWindow?.Refresh(snapshot);
+            sessionsWindow?.Refresh(snapshot, language);
         }
         else
         {
             waitingCount = codexRows.Values.Count(s => s.NeedsInput);
             if (waitingCount > 0 && active.Count > 0) { phase = Phase.Awaiting; description = phase.Look().Text; }
-            if (sessionsWindow != null) sessionsWindow.Refresh(CodexSnapshot());
+            if (sessionsWindow != null) sessionsWindow.Refresh(CodexSnapshot(), language);
         }
         if (agentMode)
         {
             UpdateDeadlines();
             if (focusErrorUntil > now) description = followClaude ? "Click again to open Claude" : "Click again to open ChatGPT";
-            view?.Describe(phase, description);
+            view?.Describe(phase, language.Text(description));
             var (_, graph, loop) = phase.Look();
             if (phase is (Phase.Ready or Phase.Awaiting) && sessionsWindow == null && view?.Interacting != true && view?.Carrying != true)
             {

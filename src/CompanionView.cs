@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Markup;
 using System.Windows.Media;
 
 using VPet_Simulator.Core;
@@ -23,6 +25,8 @@ internal sealed class CompanionView : IDisposable
     private readonly MenuItem playFollow = new() { Header = "Follow" };
     private readonly MenuItem playCodex = new() { Header = "Codex", IsCheckable = true };
     private readonly MenuItem playClaude = new() { Header = "Claude Code", IsCheckable = true };
+    private readonly Dictionary<MenuItem, string> menuLabels = new();
+    private AgentLanguage? language;
     private MenuItem? agentCodex, agentClaude;
     private readonly ScaleTransform captionScale = new();
     private bool? previousTaskbar;
@@ -59,11 +63,14 @@ internal sealed class CompanionView : IDisposable
         modeMenu.Template = (ControlTemplate)chrome["ModeMenu"];
         modeMenu.MinWidth = 172;
         modeMenu.MaxWidth = double.PositiveInfinity;
+        foreach (var item in new[] { workItem, paletteItem, zoomItem, playStay, playFollow })
+            menuLabels.Add(item, (string)item.Header);
         MenuItem AddOption(string text, string symbol, Action? action = null)
         {
             var item = new MenuItem { Header=text, Tag=symbol, Style=null, Template=(ControlTemplate)chrome["ModeOption"] };
             if (action != null) item.Click += (_,_) => action();
             modeMenu.Items.Add(item);
+            menuLabels.Add(item, text);
             return item;
         }
         AddOption("Switch to Play mode", "▷", () => changeMode(false));
@@ -100,7 +107,6 @@ internal sealed class CompanionView : IDisposable
 
         caption.LayoutTransform = captionScale;
         caption.ContentTemplate = (DataTemplate)chrome["StatusBalloon"];
-        AutomationProperties.SetName(caption, "VPet agent status");
         bubble = new Popup { Child = caption, PlacementTarget = pet, Placement = PlacementMode.Custom,
             CustomPopupPlacementCallback = (size, target, _) =>
             {
@@ -127,6 +133,22 @@ internal sealed class CompanionView : IDisposable
         pet.LostMouseCapture += LostCapture;
     }
 
+    public void SetLanguage(AgentLanguage value)
+    {
+        if (language == value) return;
+        language = value;
+        var culture = XmlLanguage.GetLanguage(value.CultureTag());
+        modeMenu.Language = caption.Language = culture;
+        foreach (var (item, label) in menuLabels)
+        {
+            item.Header = value.Text(label);
+            item.Language = culture;
+        }
+        AutomationProperties.SetName(caption, value.Text("VPet agent status"));
+        if (window != null && previousTaskbar.HasValue)
+            window.Title = value.Text("VPet · Agent mode");
+    }
+
     /// <summary>Marks which app the pet follows in both the Agent-mode and Play-mode menus.</summary>
     public void ShowFollow(bool claude)
     {
@@ -141,7 +163,7 @@ internal sealed class CompanionView : IDisposable
         if (window == null || Minimized) return;
         previousTaskbar = window.ShowInTaskbar;
         previousTitle = window.Title;
-        window.Title = "VPet · Agent mode";
+        window.Title = language.GetValueOrDefault().Text("VPet · Agent mode");
         bubble.IsOpen = false;
         modeMenu.IsOpen = false;
         window.ShowInTaskbar = true;

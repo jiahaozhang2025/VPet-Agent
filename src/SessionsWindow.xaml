@@ -11,8 +11,8 @@
    <ListBox x:Name="SessionList" AutomationProperties.Name="Claude Code sessions" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
             SelectionChanged="Selection_Changed" MouseDoubleClick="Open_Click">
      <ListBox.ItemTemplate><DataTemplate>
-       <StackPanel Margin="5,4" ToolTip="{Binding Cwd}">
-         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14"/>
+       <StackPanel Margin="5,4" ToolTip="{Binding Session.Cwd}">
+         <TextBlock Text="{Binding Session.Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="14"/>
          <TextBlock Text="{Binding Detail}" Foreground="#675449"/>
        </StackPanel>
      </DataTemplate></ListBox.ItemTemplate>

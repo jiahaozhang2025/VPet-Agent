@@ -9,11 +9,11 @@
     </Window.Resources>
     <Grid Margin="22,18">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <TextBlock Text="Color palette" FontSize="23" FontWeight="SemiBold"/>
+        <TextBlock x:Name="Heading" FontSize="23" FontWeight="SemiBold"/>
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,14,0,16">
-            <Label Content="_Pet" Target="{Binding ElementName=Profile}" VerticalAlignment="Center"/>
-            <ComboBox x:Name="Profile" MinWidth="148" Margin="6,0,0,0" AutomationProperties.Name="Pet preset"/>
-            <Button x:Name="Reset" Content="Reset colors" Margin="12,0,0,0" Padding="9,4" Click="Reset_Click"/>
+            <Label x:Name="ProfileLabel" Target="{Binding ElementName=Profile}" VerticalAlignment="Center"/>
+            <ComboBox x:Name="Profile" MinWidth="148" Margin="6,0,0,0" DisplayMemberPath="Value" SelectedValuePath="Key"/>
+            <Button x:Name="Reset" Margin="12,0,0,0" Padding="9,4" Click="Reset_Click"/>
         </StackPanel>
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
         <Grid>
@@ -22,13 +22,13 @@
                 <StackPanel VerticalAlignment="Center">
                     <ContentPresenter x:Name="BubblePreview" HorizontalAlignment="Center"
                                       ContentTemplate="{StaticResource StatusBalloon}"/>
-                    <Image x:Name="Preview" Height="193" Stretch="Uniform" AutomationProperties.Name="Pet color preview"/>
+                    <Image x:Name="Preview" Height="193" Stretch="Uniform"/>
                 </StackPanel>
             </Border>
             <StackPanel Grid.Column="2">
-                <TextBlock Text="Character" FontWeight="SemiBold" Margin="0,0,0,3"/>
+                <TextBlock x:Name="CharacterHeading" FontWeight="SemiBold" Margin="0,0,0,3"/>
                 <StackPanel x:Name="CharacterFields"/>
-                <TextBlock Text="Speech bubble" FontWeight="SemiBold" Margin="0,12,0,3"/>
+                <TextBlock x:Name="BubbleHeading" FontWeight="SemiBold" Margin="0,12,0,3"/>
                 <StackPanel x:Name="BubbleFields"/>
             </StackPanel>
         </Grid>
@@ -36,8 +36,8 @@
         <DockPanel Grid.Row="3" Margin="0,18,0,0" LastChildFill="False">
             <TextBlock x:Name="Error" MaxWidth="260" Foreground="#9B3C36" TextWrapping="Wrap" VerticalAlignment="Center"/>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                <Button Content="Cancel" IsCancel="True" MinWidth="75" Padding="9,5" Margin="0,0,7,0"/>
-                <Button x:Name="SaveButton" Content="Save palette" IsDefault="True" Padding="12,5" Click="Save_Click"/>
+                <Button x:Name="CancelButton" IsCancel="True" MinWidth="75" Padding="9,5" Margin="0,0,7,0"/>
+                <Button x:Name="SaveButton" IsDefault="True" Padding="12,5" Click="Save_Click"/>
             </StackPanel>
         </DockPanel>
     </Grid>

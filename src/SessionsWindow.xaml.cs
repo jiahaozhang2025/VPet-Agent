@@ -2,12 +2,16 @@ using System;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Markup;
 
 namespace VPetCompanion;
 
 internal partial class SessionsWindow : Window
 {
+    private sealed record Row(AgentSession Session, string Detail);
+    private readonly string agent;
     private SessionSnapshot? previous;
+    private AgentLanguage language;
     private bool userSelected;
     private bool refreshing;
     private string navigationError = "";
@@ -15,44 +19,61 @@ internal partial class SessionsWindow : Window
     public SessionsWindow(string agent)
     {
         InitializeComponent();
-        Title = agent + " sessions";
-        System.Windows.Automation.AutomationProperties.SetName(SessionList, Title);
+        this.agent = agent;
         OpenButton.IsEnabled = false;
     }
 
-    public void Refresh(SessionSnapshot snapshot)
+    public void Refresh(SessionSnapshot snapshot, AgentLanguage value)
     {
-        if (previous == snapshot) return;
-        if (previous != null && previous.Sessions.SequenceEqual(snapshot.Sessions) &&
-            previous.Errors.SequenceEqual(snapshot.Errors)) return;
-        var selected = userSelected ? SessionList.SelectedItem as AgentSession : null;
+        if (value == language && previous != null && (previous == snapshot ||
+            (previous.Sessions.SequenceEqual(snapshot.Sessions) && previous.Errors.SequenceEqual(snapshot.Errors)))) return;
+        if (previous == null || value != language)
+        {
+            language = value;
+            Language = XmlLanguage.GetLanguage(language.CultureTag());
+            Title = string.Format(language.Text("{0} sessions"), agent);
+            System.Windows.Automation.AutomationProperties.SetName(SessionList, Title);
+        }
+        var selected = userSelected ? (SessionList.SelectedItem as Row)?.Session : null;
         refreshing = true;
         try
         {
             previous = snapshot;
-            var sessions = snapshot.Sessions;
-            Heading.Text = $"{sessions.Count(s => s.NeedsInput)} waiting · {sessions.Count(s => s.State == "Working")} working";
-            SessionList.ItemsSource = sessions;
-            SessionList.SelectedItem = sessions.FirstOrDefault(s => s.Id == selected?.Id) ?? sessions.FirstOrDefault();
-            Message.Text = navigationError.Length > 0 ? navigationError : snapshot.Errors.Length > 0 ?
-                string.Join(Environment.NewLine, snapshot.Errors) : sessions.Length == 0 ? "No active sessions." : "";
+            var rows = snapshot.Sessions.Select(s => new Row(s, s.Detail(language))).ToArray();
+            Heading.Text = string.Format(language.Text("{0} waiting · {1} working"),
+                snapshot.Sessions.Count(s => s.NeedsInput), snapshot.Sessions.Count(s => s.State == "Working"));
+            SessionList.ItemsSource = rows;
+            SessionList.SelectedItem = rows.FirstOrDefault(row => row.Session.Id == selected?.Id) ?? rows.FirstOrDefault();
+            ShowSelection();
         }
         finally { refreshing = false; }
     }
 
     private void Selection_Changed(object sender, SelectionChangedEventArgs e)
     {
-        var session = SessionList.SelectedItem as AgentSession;
-        if (!refreshing) { userSelected = true; navigationError = ""; Message.Text = previous == null ? "" : string.Join(Environment.NewLine, previous.Errors); }
+        if (refreshing) return;
+        userSelected = true;
+        navigationError = "";
+        ShowSelection();
+    }
+
+    private void ShowSelection()
+    {
+        var session = (SessionList.SelectedItem as Row)?.Session;
         OpenButton.IsEnabled = session != null;
-        OpenButton.Content = session?.Action ?? "Open session";
+        OpenButton.Content = language.Text(session?.Action ?? "Open session");
+        Message.Text = navigationError.Length > 0
+            ? language.Text("Could not open this session.") + " " + language.Text(navigationError)
+            : previous is { Errors.Length: > 0 }
+                ? string.Join(Environment.NewLine, previous.Errors.Select(error => language.ConnectionMessage(error)))
+                : previous is { Sessions.Length: 0 } ? language.Text("No active sessions.") : "";
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
-        if (SessionList.SelectedItem is not AgentSession session) return;
-        try { session.Open(); Close(); }
+        if (SessionList.SelectedItem is not Row row) return;
+        try { row.Session.Open(); Close(); }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException)
-        { Message.Text = navigationError = "Could not open this session. " + ex.Message; }
+        { navigationError = ex.Message; ShowSelection(); }
     }
 }

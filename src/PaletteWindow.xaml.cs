@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Forms = System.Windows.Forms;
@@ -15,14 +16,27 @@ internal partial class PaletteWindow : Window
 {
     private readonly Dictionary<string,(TextBox Hex, Button Swatch)> fields = new();
     private readonly Action<PaletteSettings> save;
+    private readonly AgentLanguage language;
     private readonly BitmapSource? original;
     private PaletteSettings draft;
     private bool updating;
     private PetPalette? previewColors;
 
-    public PaletteWindow(PaletteSettings current, Action<PaletteSettings> save)
+    public PaletteWindow(PaletteSettings current, Action<PaletteSettings> save, AgentLanguage language)
     {
         InitializeComponent();
+        this.language = language;
+        Language = XmlLanguage.GetLanguage(language.CultureTag());
+        Title = language.Text("VPet color palette");
+        Heading.Text = language.Text("Color palette");
+        ProfileLabel.Content = language.Text("_Pet");
+        AutomationProperties.SetName(Profile, language.Text("Pet preset"));
+        AutomationProperties.SetName(Preview, language.Text("Pet color preview"));
+        Reset.Content = language.Text("Reset colors");
+        CharacterHeading.Text = language.Text("Character");
+        BubbleHeading.Text = language.Text("Speech bubble");
+        CancelButton.Content = language.Text("Cancel");
+        SaveButton.Content = language.Text("Save palette");
         this.save=save;
         draft=current;
         var folder=Path.Combine(AppContext.BaseDirectory,"mod","0000_core","pet","vup","Default","Nomal","1");
@@ -43,14 +57,16 @@ internal partial class PaletteWindow : Window
             var row=new DockPanel { Margin=new Thickness(0,5,0,5) };
             var hex=new TextBox { Width=84, MaxLength=7, Padding=new Thickness(5,3,5,3),
                 FontFamily=new FontFamily("Consolas"), VerticalContentAlignment=VerticalAlignment.Center };
-            var swatch=new Button { Width=36, Height=28, Margin=new Thickness(6,0,0,0), ToolTip="Choose " + name.ToLowerInvariant() + " color" };
-            AutomationProperties.SetName(hex,name+" hex color");
-            AutomationProperties.SetName(swatch,"Choose "+name.ToLowerInvariant()+" color");
+            var label = language.Text(name);
+            var chooseColor = string.Format(language.Text("Choose {0} color"), label.ToLowerInvariant());
+            var swatch=new Button { Width=36, Height=28, Margin=new Thickness(6,0,0,0), ToolTip=chooseColor };
+            AutomationProperties.SetName(hex, string.Format(language.Text("{0} hex color"), label));
+            AutomationProperties.SetName(swatch, chooseColor);
             DockPanel.SetDock(swatch,Dock.Right);
             DockPanel.SetDock(hex,Dock.Right);
             row.Children.Add(swatch);
             row.Children.Add(hex);
-            row.Children.Add(new TextBlock {Text=name, VerticalAlignment=VerticalAlignment.Center});
+            row.Children.Add(new TextBlock {Text=label, VerticalAlignment=VerticalAlignment.Center});
             group.Children.Add(row);
             fields.Add(name,(hex,swatch));
             swatch.Click+=(_,_)=>Pick(hex);
@@ -58,9 +74,15 @@ internal partial class PaletteWindow : Window
         }
         foreach (var name in new[]{"Hair","Eyes","Fabric","Bow & skirt"}) AddField(CharacterFields, name);
         foreach (var name in new[]{"Background","Outline","Text","Kitten"}) AddField(BubbleFields, name);
-        Profile.ItemsSource=new[]{"Purple","Green","Orange","Original"};
-        Profile.SelectedItem=current.Selected;
-        Profile.SelectionChanged+=(_,_)=>{ draft=draft with {Selected=(string)Profile.SelectedItem}; ShowColors(draft.Current); };
+        Profile.ItemsSource = new[] { "Purple", "Green", "Orange", "Original" }
+            .Select(name => new KeyValuePair<string, string>(name, language.Text(name))).ToArray();
+        Profile.SelectedValue = current.Selected;
+        Profile.SelectionChanged += (_, _) =>
+        {
+            if (Profile.SelectedValue is not string preset) return;
+            draft = draft with { Selected = preset };
+            ShowColors(draft.Current);
+        };
         ShowColors(draft.Current);
     }
 
@@ -96,13 +118,13 @@ internal partial class PaletteWindow : Window
             valid &= good;
         }
         SaveButton.IsEnabled=valid;
-        Error.Text=valid ? "" : "Use #RRGGBB for each color.";
+        Error.Text=valid ? "" : language.Text("Use #RRGGBB for each color.");
         if (!valid) return;
         string Value(string key)=>fields[key].Hex.Text.ToUpperInvariant();
         var bubble = new BubbleColors(Value("Background"), Value("Outline"), Value("Text"), Value("Kitten"));
         var palette = new PetPalette(Value("Hair"), Value("Eyes"), Value("Fabric"), Value("Bow & skirt"), bubble);
         draft = draft.WithCurrent(palette);
-        BubblePreview.Content = new BalloonStatus(Phase.Ready, "Waiting for you", bubble);
+        BubblePreview.Content = new BalloonStatus(Phase.Ready, language.Text("Waiting for you"), bubble);
         if (original != null && !palette.SameSprite(previewColors))
             Preview.Source = new SpriteColors(palette).Apply(original);
         previewColors = palette;
@@ -128,6 +150,6 @@ internal partial class PaletteWindow : Window
     {
         try { save(draft); Close(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        { Error.Text="Could not save the palette. "+ex.Message; }
+        { Error.Text=language.Text("Could not save the palette.")+" "+ex.Message; }
     }
 }

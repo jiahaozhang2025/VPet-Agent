@@ -15,7 +15,8 @@ internal sealed record AgentSession(string Id, string DesktopId, string Title, s
     public bool NeedsInput => State is "Waiting" or "Idle";
     public string Status => State switch { "Waiting" => "Needs input", "Idle" => "Waiting for you",
         "Working" => "Working", _ => "Status unknown" };
-    public string Detail => $"{Status}  ·  {Origin}  ·  {Id[..Math.Min(8, Id.Length)]}";
+    public string Detail(AgentLanguage language) =>
+        $"{language.Text(Status)}  ·  {language.Text(Origin)}  ·  {Id[..Math.Min(8, Id.Length)]}";
     public string Action => Kind == "codex" || DesktopId.Length > 0 ? "Open session" : Kind == "background" ? "Attach in terminal" : "Resume in terminal";
 
     public void Open()
